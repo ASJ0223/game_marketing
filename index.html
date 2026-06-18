@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>주식회사 핀넥스트 - 데이터 탐정 오퍼레이션</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --dark: #1e293b;
+            --light: #f8fafc;
+            --success: #10b981;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+        }
+        body {
+            font-family: 'Pretendard', -apple-system, sans-serif;
+            background-color: var(--light);
+            color: var(--dark);
+            margin: 0;
+            padding: 20px;
+            line-height: 1.5;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        header {
+            text-align: center;
+            padding: 24px 0;
+            background: linear-gradient(135deg, #1e293b, #0f172a);
+            color: white;
+            border-radius: 12px;
+            margin-bottom: 25px;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+        }
+        header h1 { margin: 0; font-size: 26px; letter-spacing: -0.5px; }
+        header p { margin: 6px 0 0 0; opacity: 0.7; font-size: 14px; }
+        
+        /* 메인 레이아웃 분할: 왼쪽(단서 및 문제), 오른쪽(용의자 프로필 상시 노출) */
+        .main-layout {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 25px;
+        }
+        @media (max-width: 900px) {
+            .main-layout { grid-template-columns: 1fr; }
+        }
+
+        /* 왼쪽: 미스터리 사건 카드 리스트 */
+        .case-list {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 24px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+            border: 1px solid #e2e8f0;
+            position: relative;
+        }
+        .case-badge {
+            background: var(--danger);
+            color: white;
+            padding: 4px 8px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: bold;
+            position: absolute;
+            top: 24px; right: 24px;
+        }
+        .card h3 { margin: 0 0 14px 0; font-size: 19px; color: #0f172a; padding-right: 80px; }
+        .data-box {
+            background: #f1f5f9;
+            padding: 14px;
+            border-radius: 8px;
+            font-family: monospace;
+            font-size: 13.5px;
+            margin-bottom: 15px;
+            border-left: 4px solid var(--primary);
+            line-height: 1.6;
+        }
+        
+        /* 오른쪽: 용의자(페르소나) 프로필 보드 */
+        .suspect-board {
+            background: #edf2f7;
+            padding: 20px;
+            border-radius: 12px;
+            border: 1px solid #cbd5e1;
+            align-self: start;
+            position: sticky;
+            top: 20px;
+        }
+        .suspect-board h2 { margin: 0 0 15px 0; font-size: 18px; color: #0f172a; display: flex; align-items: center; gap: 6px; }
+        .suspect-card {
+            background: white;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 12px;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.02);
+        }
+        .suspect-card:last-child { margin-bottom: 0; }
+        .p-name { font-weight: bold; font-size: 15px; color: #1e3a8a; margin-bottom: 6px; display: flex; align-items: center; gap: 5px; }
+        .p-desc { font-size: 12.5px; color: #475569; margin: 0; line-height: 1.5; }
+        .p-tag { font-size: 11px; padding: 2px 6px; border-radius: 4px; font-weight: bold; }
+        .tag-hunter { background: #fee2e2; color: #991b1b; }
+        .tag-worker { background: #dbeafe; color: #1e40af; }
+        .tag-zzan { background: #fef3c7; color: #92400e; }
+
+        /* 입력 및 버튼 컴포넌트 */
+        .action-area {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            gap: 10px;
+            margin-top: 15px;
+        }
+        select {
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px solid #cbd5e1;
+            background-color: white;
+            font-size: 14px;
+            cursor: pointer;
+        }
+        button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            background-color: var(--dark);
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.2s;
+            white-space: nowrap;
+        }
+        button:hover { background-color: var(--primary); }
+        
+        /* 결과 노출 영역 */
+        .result {
+            margin-top: 15px;
+            padding: 14px;
+            border-radius: 8px;
+            display: none;
+            font-size: 13.5px;
+            line-height: 1.6;
+        }
+        .correct { background-color: #d1fae5; color: #065f46; border: 1px solid #a7f3d0; }
+        .incorrect { background-color: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>🕵️‍♂️ 주식회사 핀넥스트 마케팅 미스터리 데이터룸</h1>
+        <p>로그 데이터 뒤에 숨겨진 2030 주니어 유저들의 진짜 '속마음(심리)'을 추리하세요.</p>
+    </header>
+
+    <div class="main-layout">
+        
+        <div class="case-list">
+            
+            <div class="card">
+                <span class="case-badge">미스터리 01</span>
+                <h3>결제창 1분 탈출 사건</h3>
+                <div class="data-box">
+                    <strong>[로그 데이터]</strong><br>
+                    • SNS 광고 유입 타겟: 20대 초중반 대학생 및 주니어<br>
+                    • 첫 자산 연동율(장바구니 담기): 78% (매우 높음)<br>
+                    • 최종 소액 투자 전환율(최종 결제): 14% 미만 (급감)<br>
+                    • 특이사항: 결제창 진입 후 1분 이내 이탈률 86% 발생
+                </div>
+                <div class="action-area">
+                    <select id="q1">
+                        <option value="">-- 우측 선상에서 일치하는 용의자 선택 --</option>
+                        <option value="A">용의자 A: 1번 혜택 사냥꾼</option>
+                        <option value="B">용의자 B: 8번 사회초년생</option>
+                        <option value="C">용의자 C: 4번 짠테크족</option>
+                    </select>
+                    <button onclick="checkAnswer('q1', 'B', 'result1', '🎯 정답입니다! [8번 사회초년생 페르소나]<br><b>[실무 지표 분석]:</b> 광고를 보고 유입되어 계좌 연동까지는 적극적이었으나, 최종 투자 화면에서 예상치 못한 수수료를 마주하자 심리적 장벽을 느끼고 이탈한 현상입니다. 이탈 구간(결제창)에 수수료 면제 쿠폰이나 명확한 웰컴 혜택을 실시간 리타게팅 팝업으로 던져 방어해야 합니다.')">추리 제출</button>
+                </div>
+                <div id="result1" class="result"></div>
+            </div>
+
+            <div class="card">
+                <span class="case-badge">미스터리 02</span>
+                <h3>무한 만보기 유령 사건</h3>
+                <div class="data-box">
+                    <strong>[로그 데이터]</strong><br>
+                    • 월간 앱 방문 일수(리텐션): 28일/30일 (최상위 활성화 유저)<br>
+                    • 일 평균 앱 체류 시간: 15분 이상 지속 방문<br>
+                    • 매출 기여도(금융 상품 가입): 0원<br>
+                    • 특이사항: 매일 앱 내 만보기 리워드 포인트만 적립해 감
+                </div>
+                <div class="action-area">
+                    <select id="q2">
+                        <option value="">-- 우측 선상에서 일치하는 용의자 선택 --</option>
+                        <option value="A">용의자 A: 1번 혜택 사냥꾼</option>
+                        <option value="B">용의자 B: 8번 사회초년생</option>
+                        <option value="C">용의자 C: 4번 짠테크족</option>
+                    </select>
+                    <button onclick="checkAnswer('q2', 'C', 'result2', '🎯 정답입니다! [4번 짠테크족 페르소나]<br><b>[실무 지표 분석]:</b> 앱 리텐션(방문율) 지표는 이쁘게 채워주지만, 실제 매출 전환(LTV)에는 기여하지 않고 회사의 마케팅 리워드 예산만 소모하는 유저입니다. 포인트 보상 수령 기준을 무조건적인 현금화 대신 '유료 투자 상품 연계' 등으로 제한 장치(Cap)를 걸어 예산 누수를 막아야 합니다.')">추리 제출</button>
+                </div>
+                <div id="result2" class="result"></div>
+            </div>
+
+            <div class="card">
+                <span class="case-badge">미스터리 03</span>
+                <h3>3시간 초고속 먹튀 사건</h3>
+                <div class="data-box">
+                    <strong>[로그 데이터]</strong><br>
+                    • 유저당 평균 SNS 광고 클릭 수: 4.2회 (광고비 과다 누수 유발)<br>
+                    • 앱 가입 즉시 '웰컴 자산 축하금 5,000원' 지급 완수<br>
+                    • 지급 완료 후 외부 타사 계좌로 즉시 현금 이체 발생: 100%<br>
+                    • 특이사항: 이체 완료 후 평균 3시간 이내에 앱 회원 탈퇴(Churn) 처리
+                </div>
+                <div class="action-area">
+                    <select id="q3">
+                        <option value="">-- 우측 선상에서 일치하는 용의자 선택 --</option>
+                        <option value="A">용의자 A: 1번 혜택 사냥꾼</option>
+                        <option value="B">용의자 B: 8번 사회초년생</option>
+                        <option value="C">용의자 C: 4번 짠테크족</option>
+                    </select>
+                    <button onclick="checkAnswer('q3', 'A', 'result3', '🎯 정답입니다! [1번 혜택 사냥꾼 페르소나]<br><b>[실무 지표 분석]:</b> 프로모션 예산 파산의 주범인 악성 체리피커입니다. 서비스 고유의 가치에는 무관심하고 보상만 사냥하므로, 회원가입 시점에 필터링할 수 있는 엄격한 [마케팅 획득 기준표]를 도입해 광고 타겟 모수에서 제외(Filter-out)시켜야 합니다.')">추리 제출</button>
+                </div>
+                <div id="result3" class="result"></div>
+            </div>
+            
+        </div>
+
+        <div class="suspect-board">
+            <h2>📋 주요 용의자 프로필 (페르소나)</h2>
+            
+            <div class="suspect-card">
+                <div class="p-name">🕵️‍♂️ 1번 혜택 사냥꾼 <span class="p-tag tag-hunter">악성 체리피커</span></div>
+                <p class="p-desc">각종 테크/금융 앱의 '신규 가입 리워드 현금'만 노리는 전문 사냥꾼. 돈만 받으면 3시간 내로 앱을 지우고 탈퇴하는 상습범 성향을 보임.</p>
+            </div>
+
+            <div class="suspect-card">
+                <div class="p-name">🕵️‍♂️ 4번 짠테크족 <span class="p-tag tag-zzan">포인트 컬렉터</span></div>
+                <p class="p-desc">앱 내의 만보기, 출석체크 등 돈 안 드는 포인트는 매일 10원씩 알뜰하게 모으지만, 정작 돈이 들어가는 유료 금융/투자 상품에는 절대 지갑을 열지 않는 철벽 방어 유저.</p>
+            </div>
+
+            <div class="suspect-card">
+                <div class="p-name">🕵️‍♂️ 8번 사회초년생 <span class="p-tag tag-worker">핵심 타겟 유망주</span></div>
+                <p class="p-desc">첫 월급 관리에 관심이 많아 자산 계좌 연동까지 기분 좋게 완료했으나, 최종 소액 투자 결제 단계에서 발생하는 예상치 못한 수수료나 명확하지 않은 리스크를 마주하면 결제창을 꺼버리는 신중파 주니어 유저.</p>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+function checkAnswer(selectId, correctAnswer, resultId, successMsg) {
+    var select = document.getElementById(selectId);
+    var resultDiv = document.getElementById(resultId);
+    
+    if(select.value === "") {
+        alert("추리한 페르소나를 선택 상자에서 골라주세요!");
+        return;
+    }
+    
+    resultDiv.style.display = "block";
+    if(select.value === correctAnswer) {
+        resultDiv.className = "result correct";
+        resultDiv.innerHTML = successMsg;
+    } else {
+        resultDiv.className = "result incorrect";
+        resultDiv.innerHTML = "❌ 추리 실패! 오답입니다. 우측 용의자 3인의 상세 행동 설명과 왼쪽 로그 데이터의 일치율을 다시 한 번 면밀히 단서 대조해 보세요.";
+    }
+}
+</script>
+</body>
+</html>
